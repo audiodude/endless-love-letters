@@ -1,4 +1,5 @@
 from functools import wraps
+import hmac
 import json
 import os
 
@@ -16,6 +17,19 @@ app = flask.Flask(__name__)
 Session(app)
 app.config['SECRET_KEY'] = secret('FLASK_SECRET_KEY')
 app.config['WEB_PASSWORD'] = secret('WEB_PASSWORD')
+app.config['ORIGIN_SECRET'] = secret('ORIGIN_SECRET')
+
+
+@app.before_request
+def require_origin_secret():
+  # Only the Cloudflare password gate knows this secret, so requests sent
+  # straight to the host can't skip the gate. Not enforced in debug mode.
+  if app.debug:
+    return
+  expected = app.config['ORIGIN_SECRET'] or ''
+  given = flask.request.headers.get('X-Origin-Secret', '')
+  if not expected or not hmac.compare_digest(given.encode(), expected.encode()):
+    flask.abort(403)
 
 
 def require_auth(fn):

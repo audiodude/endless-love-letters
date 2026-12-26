@@ -101,6 +101,14 @@ uv sync
 FLASK_DEBUG=1 uv run flask --app app run --port 8080
 ```
 
+## Origin secret
+
+In production the app sits behind a Cloudflare Worker that asks for a password.
+The Worker adds an `X-Origin-Secret` header to each request, and the app returns
+403 for any request where it doesn't match the `ORIGIN_SECRET` environment
+variable. If `ORIGIN_SECRET` is unset, every request is rejected. The check is
+skipped when `FLASK_DEBUG=1`.
+
 # Deploying to fly,io
 
 1. Install the Fly.io command line tool, `flyctl`
