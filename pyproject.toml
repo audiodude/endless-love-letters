@@ -6,7 +6,6 @@ dependencies = [
     "anthropic",
     "bs4",
     "flask",
-    "flask-session2",
     "gunicorn",
     "lxml",
     "python-dotenv",

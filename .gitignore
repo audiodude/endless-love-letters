@@ -9,3 +9,4 @@ SECRETS
 .env
 modifiers.json
 *.db
+*.db-*

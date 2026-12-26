@@ -51,11 +51,10 @@ The app reads and writes its data files in the directory set by `DATA_DIR`
 # Favorites
 
 Favorites from every version are stored in a tiny SQLite database and shown on
-`/favorites`. The entire love letter text is stored in a single column. Users
-are anonymous, and are assigned an id (which is stored in their session) the
-first time they favorite a love letter.
+`/favorites`. There's one list, shared by everyone who can get past the password
+gate. The entire love letter text is stored in a single column.
 
-There's nothing to set up: `db.py` creates the database file and its tables on
+There's nothing to set up: `db.py` creates the database file and its table on
 first use. `schema.sql` is a copy of the schema for reference.
 
 # Searching
