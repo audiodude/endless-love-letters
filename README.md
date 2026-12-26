@@ -102,6 +102,19 @@ uv sync
 FLASK_DEBUG=1 uv run flask --app app run --port 8080
 ```
 
+## Tests
+
+```bash
+uv run playwright install chromium  # Once
+uv run pytest
+```
+
+`tests/test_pages.py` clicks through every page in a headless browser with
+Playwright; add `--headed` to watch. `tests/test_api.py` covers access checks and
+the Gmail sync. They use made-up letters and a fake Claude, so they don't touch
+your data or cost anything. They do need internet access, because some pages load
+petite-vue from unpkg.
+
 ## Origin secret
 
 In production the app sits behind a Cloudflare Worker that asks for a password.

@@ -11,7 +11,13 @@ dependencies = [
     "python-dotenv",
 ]
 
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
 [dependency-groups]
 dev = [
     "djlint",
+    "pytest>=9.2.0",
+    "pytest-playwright>=0.10.0",
 ]
