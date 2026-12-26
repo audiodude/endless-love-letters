@@ -1,0 +1,10 @@
+Dear Abby,
+
+This is not a love letter, this is a eulogy for v2 of the Endless Love Letters project. Version 2 was the first version to use what has come to be known as "modern" AI: it used ChatGPT 3.5 Turbo. It even used an outdated (circa 2024) method of generating the love letters known as "finetuning", where you took regular ChatGPT and fed it all of my love letters as examples on top, so it was 99.999999...% ChatGPT and the rest love letter writing bot.
+
+Anyways, this worked well, and we had some fun times with it. It was sweet and most times it was kind of hilarious. The new ones are too good. They're too uncanny valley, or too just perfect in an unsettling way. I feel like this text I'm writing right now actually belongs in a sci-fi novel or black mirror episode.
+
+Anyways, maybe this is a love letter. I love you so much baby, that's for sure.
+
+Love Forever,
+-Travis

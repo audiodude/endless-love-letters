@@ -9,7 +9,6 @@ dependencies = [
     "gunicorn",
     "lxml",
     "python-dotenv",
-    "requests",
 ]
 
 [dependency-groups]

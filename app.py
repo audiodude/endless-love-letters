@@ -8,7 +8,6 @@ import anthropic
 import flask
 
 import db
-from generate import generate
 from generate_vibed import generate_vibed
 from get_secrets import secret
 from letters import DATABASE, add_letters
@@ -44,10 +43,10 @@ def index():
 def view(version):
   if version not in ('v1', 'v2', 'vibed'):
     flask.abort(404)
-  adj = flask.request.args.get('adj')
-  extra = flask.request.args.get('extra')
   if version == 'vibed':
     from generate_vibed import MODIFIERS
+    adj = flask.request.args.get('adj')
+    extra = flask.request.args.get('extra')
     retro = flask.request.args.get('retro') == '1'
     try:
       letter = generate_vibed(adj=adj, extra=extra, retro=retro)
@@ -58,11 +57,8 @@ def view(version):
     return flask.render_template('vibed/view.html', letter=letter,
                                  adjectives=list(MODIFIERS['adjectives'].keys()),
                                  extras=list(MODIFIERS['extras'].keys()))
-  if version == 'v2':
-    letter = generate(adj=adj, extra=extra)
-    return flask.render_template('v2/view.html', letter=letter)
 
-  return flask.render_template('v1/view.html')
+  return flask.render_template(f'{version}/view.html')
 
 
 @app.route('/favorites')
@@ -73,12 +69,6 @@ def favorites():
 @app.route('/<version>/favorites')
 def favorites_legacy(version):
   return flask.redirect('/favorites')
-
-
-@app.route('/api/generate')
-def generate_letter():
-  letter = generate()
-  return flask.jsonify({'letter': letter})
 
 
 @app.route('/api/favorite', methods=['POST'])
