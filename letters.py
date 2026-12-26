@@ -1,39 +1,43 @@
 import json
 import os
-
-from parse_emails import get_emails
+import re
 
 DATA_DIR = os.environ.get('DATA_DIR', '.')
 
 SEARCH_DOCS_PATH = os.path.join(DATA_DIR, 'search_documents.jsonl')
-MBOX_PATH = os.path.join(DATA_DIR, 'daily_love_letters.mbox')
 
-# Load existing search documents
+# Email Message-ID -> letter text. Held in memory, so the app has to run as a
+# single process for newly added letters to show up everywhere.
 DATABASE = {}
 if os.path.exists(SEARCH_DOCS_PATH):
-    with open(SEARCH_DOCS_PATH) as f:
-        for line in f:
-            if line.strip():
-                doc = json.loads(line)
-                DATABASE[doc['id']] = doc['letter']
+  with open(SEARCH_DOCS_PATH) as f:
+    for line in f:
+      if line.strip():
+        doc = json.loads(line)
+        DATABASE[doc['id']] = doc['letter']
 
-# Parse mbox and append any new letters
-if os.path.exists(MBOX_PATH):
-    new_docs = []
-    for text, ids in get_emails(MBOX_PATH):
-        primary_id, secondary_id = ids
-        if primary_id is None:
-            continue
-        if primary_id not in DATABASE:
-            DATABASE[primary_id] = text
-            new_docs.append(json.dumps({'letter': text, 'id': primary_id}))
-        if secondary_id is not None and secondary_id not in DATABASE:
-            DATABASE[secondary_id] = text
-            new_docs.append(json.dumps({'letter': text, 'id': secondary_id}))
 
-    if new_docs:
-        with open(SEARCH_DOCS_PATH, 'a') as f:
-            f.write('\n' + '\n'.join(new_docs))
-        print(f'Appended {len(new_docs)} new letters to search_documents.jsonl')
+def _words(letter):
+  return ' '.join(re.findall(r'\w+', letter.lower()))
 
-ALL_LETTERS = list(DATABASE.values())
+
+def add_letters(letters):
+  """Saves (id, text) pairs that aren't known yet. Returns how many were new.
+
+  Letters are also compared by text, because some were sent and then forwarded.
+  """
+  known = {_words(letter) for letter in DATABASE.values()}
+  new = {}
+  for letter_id, letter in letters:
+    words = _words(letter)
+    if letter_id in DATABASE or letter_id in new or words in known:
+      continue
+    known.add(words)
+    new[letter_id] = letter
+
+  if new:
+    with open(SEARCH_DOCS_PATH, 'a') as f:
+      for letter_id, letter in new.items():
+        f.write('\n' + json.dumps({'id': letter_id, 'letter': letter}))
+    DATABASE.update(new)
+  return len(new)

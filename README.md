@@ -5,8 +5,8 @@ This is the source code for the site at https://endless-love-letters.com
 Since 2019, I have written my wife Abby a love letter every day, for a total of
 1458 captured at the time of the Google Takeout export.
 
-These scripts take an `.mbox` file with a bunch of love letter emails, parse
-them out, and use them to generate new love letters.
+New letters are picked up from Gmail once a day. They're searchable on the site
+and used as style examples for generating new love letters.
 
 The web interface includes v1 (static love letter list generated with some
 pre-GPT charNN-like solution whose name has been lost), v2 (love letters
@@ -43,8 +43,8 @@ The app reads and writes its data files in the directory set by `DATA_DIR`
 
 - `search_documents.jsonl`: the letter corpus, used for search and as style
   examples for the vibed letters
-- `daily_love_letters.mbox`: optional Google Takeout export; see
-  [Searching](#searching)
+- `daily_love_letters.mbox`: Google Takeout export, only needed to
+  [rebuild the corpus](#rebuilding-from-google-takeout)
 - `endless_love_letters.db`: the SQLite favorites database
 - `modifiers.json`: optional; `modifiers.json.example` is used if it's missing
 
@@ -65,27 +65,30 @@ The complete love letter corpus is stored in `search_documents.jsonl`. This is a
 each line. It is loaded from `DATA_DIR` into a Python dictionary at start up,
 where it is used for full text search.
 
-If `daily_love_letters.mbox` is also in `DATA_DIR`, any letters in it that
-aren't in `search_documents.jsonl` yet are appended to that file at start up.
-
 Search has no password of its own. In production, the Cloudflare gate (see
 [Origin secret](#origin-secret)) is what keeps the letters private.
 
-## Generating `search_documents.jsonl`
+## New letters
 
-This file is mapped directly from the same process that processes the `.mbox`
-file for generating finetuning data. To generate it, put the
-`daily_love_letters.mbox` (retrieved from Google Takeout) in the project root.
-Then start a Python shell and run the following commands:
+A Google Apps Script posts new letters to `/api/ingest` once a day, so Takeout
+exports aren't needed for this. It authenticates with the `INGEST_TOKEN`
+environment variable. See [gmail-sync/README.md](gmail-sync/README.md).
+
+Letters are matched by email Message-ID and by text, so sending one twice is
+harmless. They're available to search and the vibed letters immediately. The v2
+model only learns from them if it's finetuned again.
+
+## Rebuilding from Google Takeout
+
+To add the letters in a Takeout export, put `daily_love_letters.mbox` in
+`DATA_DIR` and run the following, then restart the app:
 
 ```bash
-$ uv run python
-Python 3.12.0 (main, Oct  3 2023, 17:47:52) [GCC 12.3.0] on linux
-Type "help", "copyright", "credits" or "license" for more information.
->>> import documents
->>> documents.create_search_output()
->>>
+uv run python documents.py
 ```
+
+Only missing letters are added. To rebuild from nothing, move
+`search_documents.jsonl` out of the way first.
 
 # Development
 

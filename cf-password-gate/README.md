@@ -11,7 +11,8 @@ two zone routes (`endless-love-letters.com/*` and
 
 Per request:
 
-0. Plain `http://` → 302 to `https://`.
+0. Plain `http://` → 302 to `https://`. `POST /api/ingest` (the Gmail
+   sync) → proxied without a login; the Flask app checks its token.
 1. Check for a valid `elg_auth` cookie (HMAC-signed with `COOKIE_SECRET`,
    30-day expiry).
 2. **POST + no valid cookie** → treat as login attempt: read the

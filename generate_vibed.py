@@ -5,7 +5,7 @@ import random
 import anthropic
 
 from get_secrets import secret
-from letters import ALL_LETTERS, DATA_DIR
+from letters import DATA_DIR, DATABASE
 
 ANTHROPIC_API_KEY = secret("ANTHROPIC_API_KEY")
 
@@ -45,7 +45,7 @@ def build_prompt(adj=None, extra=None, retro=False):
 
 
 def generate_vibed(adj=None, extra=None, retro=False):
-    sample = random.sample(ALL_LETTERS, min(SAMPLE_SIZE, len(ALL_LETTERS)))
+    sample = random.sample(list(DATABASE.values()), min(SAMPLE_SIZE, len(DATABASE)))
     examples = "\n---\n".join(sample)
 
     client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY, max_retries=3)

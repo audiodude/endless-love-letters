@@ -9,7 +9,7 @@ import parse_emails
 OPENAPI_TOKEN = os.getenv('OPENAPI_TOKEN')
 
 
-def prepare_input_messages(emails):
+def prepare_input_messages(letters):
   return [
       json.dumps({
           'messages': [{
@@ -24,15 +24,16 @@ def prepare_input_messages(emails):
                   'Write me a love letter from myself, Travis, that I can send to my wife Abby'
           }, {
               'role': 'assistant',
-              'content': email[0],
+              'content': letter,
           }]
-      }) for email in emails
+      }) for _, letter in letters
   ]
 
 
 def write_finetune_file():
   with open('finetune.jsonl', 'w') as f:
-    f.write('\n'.join(prepare_input_messages(parse_emails.get_emails())))
+    letters = parse_emails.get_letters('daily_love_letters.mbox')
+    f.write('\n'.join(prepare_input_messages(letters)))
 
 
 def upload_fine_tune_file():

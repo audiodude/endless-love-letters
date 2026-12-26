@@ -9,6 +9,11 @@ export default {
       return Response.redirect(url.href, 302);
     }
 
+    // Gmail sync. The app checks its token.
+    if (request.method === "POST" && url.pathname === "/api/ingest") {
+      return proxyToOrigin(request, env);
+    }
+
     const authed = await hasValidCookie(request, env);
 
     if (!authed && request.method === "POST") {
@@ -16,16 +21,20 @@ export default {
     }
 
     if (authed) {
-      // The origin rejects anything without this header, so it can't be
-      // reached by connecting to Railway directly.
-      const proxied = new Request(request);
-      proxied.headers.set("X-Origin-Secret", env.ORIGIN_SECRET);
-      return fetch(proxied);
+      return proxyToOrigin(request, env);
     }
 
     return loginPage(url, false);
   },
 };
+
+// The origin rejects anything without this header, so it can't be reached by
+// connecting to Railway directly.
+function proxyToOrigin(request, env) {
+  const proxied = new Request(request);
+  proxied.headers.set("X-Origin-Secret", env.ORIGIN_SECRET);
+  return fetch(proxied);
+}
 
 async function handleLogin(request, env) {
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";

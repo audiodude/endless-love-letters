@@ -1,3 +1,5 @@
+import base64
+import email
 import hmac
 import json
 import os
@@ -10,12 +12,19 @@ import db
 from generate import generate
 from generate_vibed import generate_vibed
 from get_secrets import secret
-from letters import DATABASE
+from letters import DATABASE, add_letters
+from parse_emails import parse_letter
 
 app = flask.Flask(__name__)
 Session(app)
 app.config['SECRET_KEY'] = secret('FLASK_SECRET_KEY')
 app.config['ORIGIN_SECRET'] = secret('ORIGIN_SECRET')
+app.config['INGEST_TOKEN'] = secret('INGEST_TOKEN')
+
+
+def secret_matches(given, expected):
+  return bool(expected) and hmac.compare_digest(given.encode(),
+                                                expected.encode())
 
 
 @app.before_request
@@ -24,9 +33,8 @@ def require_origin_secret():
   # straight to the host can't skip the gate. Not enforced in debug mode.
   if app.debug:
     return
-  expected = app.config['ORIGIN_SECRET'] or ''
-  given = flask.request.headers.get('X-Origin-Secret', '')
-  if not expected or not hmac.compare_digest(given.encode(), expected.encode()):
+  if not secret_matches(flask.request.headers.get('X-Origin-Secret', ''),
+                        app.config['ORIGIN_SECRET']):
     flask.abort(403)
 
 
@@ -138,5 +146,26 @@ def api_search():
              for doc_id, letter in DATABASE.items()
              if q in letter.lower()]
   return flask.jsonify(results)
+
+
+@app.route('/api/ingest', methods=['POST'])
+def ingest():
+  # The password gate lets this path through, so it needs its own check.
+  given = flask.request.headers.get('Authorization', '')
+  if not secret_matches(given.removeprefix('Bearer '),
+                        app.config['INGEST_TOKEN']):
+    flask.abort(401)
+
+  raw_emails = flask.request.get_json()['messages']
+  parsed = [
+      parse_letter(email.message_from_bytes(base64.b64decode(raw)))
+      for raw in raw_emails
+  ]
+  letters = [letter for letter in parsed if letter is not None]
+  return flask.jsonify({
+      'received': len(raw_emails),
+      'letters': len(letters),
+      'added': add_letters(letters),
+  })
 
 
