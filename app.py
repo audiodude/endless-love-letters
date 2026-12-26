@@ -3,6 +3,7 @@ import email
 import hmac
 import json
 import os
+import random
 
 import anthropic
 import flask
@@ -10,7 +11,7 @@ import flask
 import db
 from generate_vibed import generate_vibed
 from get_secrets import secret
-from letters import DATABASE, add_letters
+from letters import DATABASE, V1_LETTERS, add_letters
 from parse_emails import parse_letter
 
 app = flask.Flask(__name__)
@@ -69,6 +70,11 @@ def favorites():
 @app.route('/<version>/favorites')
 def favorites_legacy(version):
   return flask.redirect('/favorites')
+
+
+@app.route('/api/v1-letter')
+def v1_letter():
+  return flask.jsonify({'letter': random.choice(V1_LETTERS)})
 
 
 @app.route('/api/favorite', methods=['POST'])

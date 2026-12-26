@@ -5,6 +5,12 @@ import re
 DATA_DIR = os.environ.get('DATA_DIR', '.')
 
 SEARCH_DOCS_PATH = os.path.join(DATA_DIR, 'search_documents.jsonl')
+V1_LETTERS_PATH = os.path.join(DATA_DIR, 'v1_letters.json')
+
+V1_LETTERS = []
+if os.path.exists(V1_LETTERS_PATH):
+  with open(V1_LETTERS_PATH) as f:
+    V1_LETTERS = json.load(f)
 
 # Email Message-ID -> letter text. Held in memory, so the app has to run as a
 # single process for newly added letters to show up everywhere.

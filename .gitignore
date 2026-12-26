@@ -3,6 +3,7 @@ venv/
 # Find this in the Google takeout
 daily_love_letters.mbox
 search_documents.jsonl
+v1_letters.json
 SECRETS.dev
 SECRETS
 .env

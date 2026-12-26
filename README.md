@@ -46,6 +46,8 @@ The app reads and writes its data files in the directory set by `DATA_DIR`
 
 - `search_documents.jsonl`: the letter corpus, used for search and as style
   examples for the vibed letters
+- `v1_letters.json`: a JSON list of the pre-generated v1 letters. It isn't in
+  the repo because many of them quote real letters
 - `daily_love_letters.mbox`: Google Takeout export, only needed to
   [rebuild the corpus](#rebuilding-from-google-takeout)
 - `endless_love_letters.db`: the SQLite favorites database
