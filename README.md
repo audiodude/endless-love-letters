@@ -115,6 +115,9 @@ the Gmail sync. They use made-up letters and a fake Claude, so they don't touch
 your data or cost anything. They do need internet access, because some pages load
 petite-vue from unpkg.
 
+The same tests run on GitHub Actions for every push to `main` and every pull
+request. If a page test fails there, the run has a Playwright trace to download.
+
 ## Origin secret
 
 In production the app sits behind a Cloudflare Worker that asks for a password.
@@ -125,7 +128,8 @@ skipped when `FLASK_DEBUG=1`.
 
 # Deploying to Railway
 
-Railway builds the `Dockerfile` and deploys on every push to `main`:
+Railway builds the `Dockerfile` and deploys every push to `main`, once the tests
+pass on GitHub Actions (`.github/workflows/test.yml`):
 
 ```bash
 git push origin main
