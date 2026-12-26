@@ -73,8 +73,8 @@ each line. The file is "baked in" to the Python application server, and loaded
 directly into a Python dictionary at start up, where it is used for full text
 search.
 
-The search service is protected by a single password (for privacy reasons) that
-is set using `WEB_PASSWORD` environment variable to the Python server.
+Search has no password of its own. In production, the Cloudflare gate (see
+[Origin secret](#origin-secret)) is what keeps the letters private.
 
 ## Generating `search_documents.jsonl`
 

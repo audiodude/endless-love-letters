@@ -1,4 +1,3 @@
-from functools import wraps
 import hmac
 import json
 import os
@@ -16,7 +15,6 @@ from letters import DATABASE
 app = flask.Flask(__name__)
 Session(app)
 app.config['SECRET_KEY'] = secret('FLASK_SECRET_KEY')
-app.config['WEB_PASSWORD'] = secret('WEB_PASSWORD')
 app.config['ORIGIN_SECRET'] = secret('ORIGIN_SECRET')
 
 
@@ -30,17 +28,6 @@ def require_origin_secret():
   given = flask.request.headers.get('X-Origin-Secret', '')
   if not expected or not hmac.compare_digest(given.encode(), expected.encode()):
     flask.abort(403)
-
-
-def require_auth(fn):
-
-  @wraps(fn)
-  def wrapped(*args, **kwargs):
-    if not flask.session.get('has_password'):
-      return flask.redirect('/login')
-    return fn(*args, **kwargs)
-
-  return wrapped
 
 
 @app.route('/')
@@ -138,13 +125,11 @@ def get_favorites():
 
 
 @app.route('/search')
-@require_auth
 def search():
   return flask.render_template('search.html')
 
 
 @app.route('/api/search')
-@require_auth
 def api_search():
   q = flask.request.args.get('q', '').lower()
   if not q:
@@ -153,20 +138,5 @@ def api_search():
              for doc_id, letter in DATABASE.items()
              if q in letter.lower()]
   return flask.jsonify(results)
-
-
-@app.route('/login', methods=['GET', 'POST'])
-def login():
-  if flask.request.method == 'POST':
-    if flask.request.form.get(
-        'password') == flask.current_app.config['WEB_PASSWORD']:
-      flask.session['has_password'] = True
-      return flask.redirect('/search')
-    else:
-      return flask.render_template('login.html', error=True)
-  elif flask.session.get('has_password'):
-    return flask.redirect('/search')
-  else:
-    return flask.render_template('login.html')
 
 
