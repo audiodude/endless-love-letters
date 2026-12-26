@@ -1,7 +1,16 @@
-# flyctl launch added from .gitignore
+.git
 **/__pycache__
 **/venv
-# Find this in the Google takeout
-**/daily_love_letters.mbox
-**/finetune.jsonl
-fly.toml
+**/.venv
+**/.DS_Store
+
+# Secrets
+**/.env
+**/.env.*
+
+# Private data; in production these live in DATA_DIR
+**/*.mbox
+**/*.jsonl
+**/*.db
+**/*.db-*
+modifiers.json

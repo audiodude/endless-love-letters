@@ -36,42 +36,37 @@ python generate.py
 
 Note that the prompts and model id are hardcoded into the script.
 
+# Data files
+
+The app reads and writes its data files in the directory set by `DATA_DIR`
+(default: the current directory):
+
+- `search_documents.jsonl`: the letter corpus, used for search and as style
+  examples for the vibed letters
+- `daily_love_letters.mbox`: optional Google Takeout export; see
+  [Searching](#searching)
+- `endless_love_letters.db`: the SQLite favorites database
+- `modifiers.json`: optional; `modifiers.json.example` is used if it's missing
+
 # Favorites
 
-## v1
+Favorites from every version are stored in a tiny SQLite database and shown on
+`/favorites`. The entire love letter text is stored in a single column. Users
+are anonymous, and are assigned an id (which is stored in their session) the
+first time they favorite a love letter.
 
-In v1, all love letters have a specific ID (they are pre-generated and stored in
-`static/data/letters.json`). For saving favorites, a list of IDs is stored in a
-cookie in JSON format.
-
-## v2, MySQL database
-
-The MySQL database is extremely tiny, and is used to store the user's v2
-favorite generated love letters. The entire love letter text is stored in a
-single column. Users are anonymous, and are assigned an id (which is stored in
-their browser cookies) the first time they attempt to favorite a love letter.
-
-## Generating the database
-
-Connect to the MySQL database server, then run:
-
-```sql
-CREATE DATABASE endless_love_letters;
-```
-
-Then load the schema:
-
-```bash
-mysql -u <user> -p endless_love_letters < schema.sql
-```
+There's nothing to set up: `db.py` creates the database file and its tables on
+first use. `schema.sql` is a copy of the schema for reference.
 
 # Searching
 
 The complete love letter corpus is stored in `search_documents.jsonl`. This is a
 "JSON lines" formatted data file, with one object containing one love letter on
-each line. The file is "baked in" to the Python application server, and loaded
-directly into a Python dictionary at start up, where it is used for full text
-search.
+each line. It is loaded from `DATA_DIR` into a Python dictionary at start up,
+where it is used for full text search.
+
+If `daily_love_letters.mbox` is also in `DATA_DIR`, any letters in it that
+aren't in `search_documents.jsonl` yet are appended to that file at start up.
 
 Search has no password of its own. In production, the Cloudflare gate (see
 [Origin secret](#origin-secret)) is what keeps the letters private.
@@ -109,10 +104,17 @@ The Worker adds an `X-Origin-Secret` header to each request, and the app returns
 variable. If `ORIGIN_SECRET` is unset, every request is rejected. The check is
 skipped when `FLASK_DEBUG=1`.
 
-# Deploying to fly,io
+# Deploying to Railway
 
-1. Install the Fly.io command line tool, `flyctl`
+Railway builds the `Dockerfile` and deploys on every push to `main`:
 
 ```bash
-fly deploy
+git push origin main
 ```
+
+`DATA_DIR` points at a Railway volume, so the data files above survive deploys.
+They aren't in git or the Docker image. The service also needs the other
+variables listed in `.env.example`.
+
+The Cloudflare password gate is deployed separately; see
+[cf-password-gate/README.md](cf-password-gate/README.md).
