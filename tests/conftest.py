@@ -15,9 +15,24 @@ ORIGIN_SECRET = 'test-origin-secret'
 INGEST_TOKEN = 'test-ingest-token'
 
 V1_LETTER = 'Dear Abby,\n\nYou are my favorite otter.\n\nLove Forever,\n-Travis'
+
+
+def make_doc(letter_id, date, number, body):
+  return {
+      'id': letter_id,
+      'date': date,
+      'number': number,
+      'letter': f'Dear Abby,\n\n{body}\n\nLove Forever,\n-Travis',
+  }
+
+
 CORPUS = {
-    '<1@test>': 'Dear Abby,\n\nI love your pancakes.\n\nLove Forever,\n-Travis',
-    '<2@test>': 'Dear Abby,\n\nI love our lighthouse.\n\nLove Forever,\n-Travis',
+    doc['id']: doc for doc in [
+        make_doc('<1@test>', '2020-03-01T23:30:00', '#1',
+                 'I love your pancakes.'),
+        make_doc('<2@test>', '2024-07-04T08:00:00', '#199B',
+                 'I love our lighthouse.'),
+    ]
 }
 
 # The app reads its settings and data files on import, so set them up first.

@@ -9,9 +9,9 @@
     <meta name="keywords" content="love loveletters travis abby genai" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Infinite Love Letters</title>
-    <link rel="stylesheet" href="/static/css/style.css" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
     <script type="module">
-      import { createApp } from '/static/js/vendor/petite-vue.js';
+      import { createApp } from '{{ url_for('static', filename='js/vendor/petite-vue.js') }}';
 
       createApp({
         $delimiters: ['${', '}'],
@@ -136,7 +136,7 @@
               alt="Writing your letter"
               height="200"
               width="200"
-              src="/static/img/spinner.svg"
+              src="{{ url_for('static', filename='img/spinner.svg') }}"
             />
           </div>
           <div v-else class="letter">

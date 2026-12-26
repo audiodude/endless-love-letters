@@ -1,4 +1,5 @@
 from email.header import decode_header, make_header
+from email.utils import parsedate_to_datetime
 import mailbox
 import re
 
@@ -6,7 +7,8 @@ import bs4
 
 # Replies ("Re: ...") aren't letters. Forwards are: some letters only ever
 # reached Abby as a forward.
-RE_SUBJECT = re.compile(r'(fwd:\s*)?daily love letter', re.IGNORECASE)
+RE_SUBJECT = re.compile(r'(?:fwd:\s*)?daily love letter(.*)',
+                        re.IGNORECASE | re.DOTALL)
 
 BLOCK_TAGS = {
     'blockquote', 'div', 'h1', 'h2', 'h3', 'li', 'ol', 'p', 'table', 'tr', 'ul'
@@ -61,15 +63,26 @@ def get_html_text(html):
 
 
 def parse_letter(msg):
-  """Returns (message id, letter text), or None if msg isn't a love letter."""
+  """Returns the letter in msg as a dict, or None if it isn't a love letter."""
   subject = str(make_header(decode_header(msg.get('Subject') or '')))
-  if not RE_SUBJECT.match(subject.strip()):
+  match = RE_SUBJECT.match(subject.strip())
+  if not match:
     return None
 
   for part in msg.walk():
     if part.get_content_type() == 'text/html':
       text = get_html_text(part.get_payload(decode=True))
-      return (msg['Message-ID'].strip(), text) if text else None
+      if not text:
+        return None
+      # The time where it was sent from, so the day is the one Travis meant
+      date = parsedate_to_datetime(msg['Date']).replace(tzinfo=None)
+      return {
+          'id': msg['Message-ID'].strip(),
+          'date': date.isoformat(),
+          # As written, because not all are plain numbers: "#199B", "#1 & #2"
+          'number': ' '.join(match.group(1).split()),
+          'letter': text,
+      }
   return None
 
 

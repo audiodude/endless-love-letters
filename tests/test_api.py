@@ -6,9 +6,10 @@ import json
 import pytest
 
 import app as app_module
-from conftest import CORPUS, INGEST_TOKEN, ORIGIN_SECRET
+from conftest import CORPUS, INGEST_TOKEN, ORIGIN_SECRET, make_doc
 import letters
 from parse_emails import parse_letter
+from search import parse_query, search
 
 GATE = {'X-Origin-Secret': ORIGIN_SECRET}
 SYNC = {**GATE, 'Authorization': f'Bearer {INGEST_TOKEN}'}
@@ -18,6 +19,7 @@ def make_email(subject, html, message_id='<new@test>'):
   msg = EmailMessage()
   msg['Subject'] = subject
   msg['Message-ID'] = message_id
+  msg['Date'] = 'Tue, 05 Mar 2024 22:15:00 -0800'
   msg.set_content('plain text version')
   msg.add_alternative(html, subtype='html')
   return msg
@@ -59,11 +61,25 @@ def test_new_letter_is_searchable_and_saved(client):
                       '<div>Dear Abby,</div><div>Marmalade café.</div>')
   assert ingest(client, letter) == {'received': 1, 'letters': 1, 'added': 1}
 
-  results = client.get('/api/search?q=marmalade', headers=GATE).json
-  assert [r['letter'] for r in results] == ['Dear Abby,\nMarmalade café.']
+  found = client.get('/api/search?q=marmalade', headers=GATE).json
+  assert found['total'] == 1
   with open(letters.SEARCH_DOCS_PATH) as f:
-    saved = [json.loads(line) for line in f if line.strip()]
-  assert saved == [{'id': '<new@test>', 'letter': results[0]['letter']}]
+    saved = {doc['id']: doc for doc in map(json.loads, f)}
+  assert len(saved) == len(CORPUS) + 1
+  assert saved['<new@test>'] == {
+      'id': '<new@test>',
+      'date': '2024-03-05T22:15:00',
+      'number': '#1',
+      'letter': 'Dear Abby,\nMarmalade café.',
+  }
+
+
+def test_known_letter_without_a_date_gets_one(client):
+  letter = make_email('Daily Love Letter #7', '<div>Marmalade.</div>')
+  letters.DATABASE['<new@test>'] = {'id': '<new@test>', 'letter': 'Marmalade.'}
+  assert ingest(client, letter)['added'] == 0
+  assert letters.DATABASE['<new@test>']['date'] == '2024-03-05T22:15:00'
+  assert letters.DATABASE['<new@test>']['number'] == '#7'
 
 
 def test_known_letters_are_skipped(client):
@@ -95,5 +111,80 @@ def test_other_emails_are_ignored(subject):
      'Forwarded message</div><div>One.</div></div>', 'One.'),
 ])
 def test_letter_text(html, expected):
-  assert parse_letter(make_email('Daily Love Letter #1',
-                                 html)) == ('<new@test>', expected)
+  parsed = parse_letter(make_email('Daily Love Letter #1', html))
+  assert parsed['letter'] == expected
+
+
+@pytest.mark.parametrize('subject, number', [
+    ('Daily Love Letter #1', '#1'),
+    ('Daily Love Letter  #1 &  #2', '#1 & #2'),
+    ('Fwd: Daily Love Letter #199B', '#199B'),
+    ('Daily Love Letter', ''),
+])
+def test_letter_number(subject, number):
+  assert parse_letter(make_email(subject, '<div>Hi</div>'))['number'] == number
+
+
+@pytest.mark.parametrize('query, terms', [
+    ('Beach  Sunset', ['beach', 'sunset']),
+    ('"beach sunset" love', ['beach sunset', 'love']),
+    ('“beach sunset”', ['beach sunset']),
+    ('it’s "unfinished', ["it's", 'unfinished']),
+    (' "" " " ', []),
+])
+def test_parse_query(query, terms):
+  assert parse_query(query) == terms
+
+
+def find(text, query):
+  total, results = search([make_doc('<x>', None, None, text)], query)
+  assert total == len(results)
+  return [part['text'] for r in results for part in r['parts'] if part['match']]
+
+
+@pytest.mark.parametrize('text, query, matches', [
+    ('Sunset at the beach', 'beach sunset', ['Sunset', 'beach']),
+    ('Sunset at the beach', '"beach sunset"', []),
+    ('Sunset at the beach', 'beach mountain', []),
+    ('A quiet\nbeach', '"quiet beach"', ['quiet\nbeach']),
+    ('I don’t mind', "don't", ['don’t']),
+    ('🦦🦦 İ otters', 'otter', ['otter']),
+    ('pancake', 'panca cake', ['pancake']),
+    ('Is 1+1 (really) 2?', '1+1 (really)', ['1+1', '(really)']),
+])
+def test_search_matches(text, query, matches):
+  assert find(text, query) == matches
+
+
+def test_search_parts_add_up_to_the_letter():
+  doc = CORPUS['<1@test>']
+  _, [result] = search([doc], 'a')
+  assert ''.join(p['text'] for p in result['parts']) == doc['letter']
+
+
+def test_search_sorts_by_date_and_pages():
+  docs = [make_doc(str(day), f'2024-01-{day:02}T00:00:00', '', 'Hi')
+          for day in (3, 1, 5, 2, 4)] + [make_doc('undated', None, '', 'Hi')]
+
+  def ids(**kwargs):
+    total, results = search(docs, 'hi', **kwargs)
+    assert total == 6
+    return [r['id'] for r in results]
+
+  assert ids() == ['5', '4', '3', '2', '1', 'undated']
+  assert ids(limit=2) == ['5', '4']
+  assert ids(limit=2, offset=2) == ['3', '2']
+  assert ids(offset=6) == []
+  assert ids(oldest_first=True)[1:] == ['1', '2', '3', '4', '5']
+
+
+@pytest.mark.parametrize('params', ['', 'q=', 'q=%22'])
+def test_empty_search_finds_nothing(client, params):
+  response = client.get(f'/api/search?{params}', headers=GATE)
+  assert response.json == {'total': 0, 'letters': []}
+
+
+def test_bad_offset_is_ignored(client):
+  for offset in ('-5', 'abc'):
+    found = client.get(f'/api/search?q=love&offset={offset}', headers=GATE).json
+    assert len(found['letters']) == 2

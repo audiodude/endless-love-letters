@@ -180,6 +180,37 @@ button {
   text-align: center;
 }
 
+.search-prompt select {
+  margin-top: 1rem;
+}
+
+.search-status {
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 1.2rem;
+  margin-top: 2rem;
+  text-align: center;
+}
+
+.search-result {
+  margin: 2rem 0;
+  min-height: auto;
+}
+
+.letter-info {
+  font-family: Arial, Helvetica, sans-serif;
+  font-weight: bold;
+  margin: 2rem 4rem 0;
+}
+
+.letter-info + .letter {
+  margin-top: 1rem;
+}
+
 .highlight {
-  background-color: red;
+  background-color: #fff3a3;
+}
+
+.load-more {
+  margin-bottom: 4rem;
+  text-align: center;
 }

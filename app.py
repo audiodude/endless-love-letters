@@ -1,5 +1,7 @@
 import base64
 import email
+import functools
+import hashlib
 import hmac
 import json
 import os
@@ -13,10 +15,27 @@ from generate_vibed import MODIFIERS, generate_vibed
 from get_secrets import secret
 from letters import DATABASE, V1_LETTERS, add_letters
 from parse_emails import parse_letter
+from search import search as search_letters
+
+SEARCH_PAGE_SIZE = 20
 
 app = flask.Flask(__name__)
 app.config['ORIGIN_SECRET'] = secret('ORIGIN_SECRET')
 app.config['INGEST_TOKEN'] = secret('INGEST_TOKEN')
+
+
+@functools.cache
+def file_version(filename):
+  with open(os.path.join(app.static_folder, filename), 'rb') as f:
+    return hashlib.sha256(f.read()).hexdigest()[:12]
+
+
+@app.url_defaults
+def add_static_version(endpoint, values):
+  # Browsers and Cloudflare keep static files for hours. A new address for each
+  # version means a deploy takes effect right away.
+  if endpoint == 'static':
+    values['v'] = file_version(values['filename'])
 
 
 def secret_matches(given, expected):
@@ -111,13 +130,14 @@ def search():
 
 @app.route('/api/search')
 def api_search():
-  q = flask.request.args.get('q', '').lower()
-  if not q:
-    return flask.jsonify([])
-  results = [{'ref': doc_id, 'letter': letter}
-             for doc_id, letter in list(DATABASE.items())
-             if q in letter.lower()]
-  return flask.jsonify(results)
+  args = flask.request.args
+  total, results = search_letters(
+      list(DATABASE.values()),
+      args.get('q', ''),
+      oldest_first=args.get('sort') == 'oldest',
+      offset=max(args.get('offset', 0, type=int), 0),
+      limit=SEARCH_PAGE_SIZE)
+  return flask.jsonify({'total': total, 'letters': results})
 
 
 @app.route('/api/ingest', methods=['POST'])

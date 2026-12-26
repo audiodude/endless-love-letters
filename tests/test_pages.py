@@ -4,7 +4,8 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from conftest import V1_LETTER
+from conftest import V1_LETTER, make_doc
+import letters
 
 SELECTED = re.compile(r'\bselected\b')
 
@@ -20,6 +21,20 @@ def test_homepage_links_work(page, claude):
   assert len(hrefs) == 5
   for href in hrefs:
     assert page.goto('/' + href.lstrip('/')).ok, href
+
+
+@pytest.mark.parametrize('path', ['/', '/v1', '/v2', '/vibed', '/favorites',
+                                  '/search'])
+def test_static_files_are_versioned(page, claude, path):
+  requested = []
+  page.on('response', lambda r: requested.append(r) if '/static/' in r.url
+          else None)
+  page.goto(path)
+  page.wait_for_load_state('networkidle')
+  assert requested
+  for response in requested:
+    assert response.ok, response.url
+    assert re.search(r'\?v=[0-9a-f]{12}$', response.url), response.url
 
 
 def test_homepage_strikes_out_v2(page):
@@ -146,17 +161,67 @@ def test_favorites_are_shared_between_browsers(page, browser, base_url, claude):
   other.context.close()
 
 
-def test_search(page):
+def search_for(page, query):
+  page.locator('.search-input').fill(query)
+  page.locator('.search-input').press('Enter')
+
+
+def test_search_shows_matching_letter(page):
   page.goto('/search')
-  page.locator('.search-input').fill('PANCAKES')
-  page.get_by_role('button').click()
-  expect(page.locator('.letter')).to_have_count(1)
-  expect(page.locator('.letter')).to_contain_text('I love your pancakes.')
+  expect(page.locator('.search-status')).to_have_count(0)
+  search_for(page, 'PANCAKES your')
+  expect(page.locator('.search-status')).to_have_text('1 letter')
+  expect(page.locator('.letter-info')).to_have_text('#1 · March 1, 2020')
+  expect(page.locator('.letter')).to_have_text(
+      letters.DATABASE['<1@test>']['letter'], use_inner_text=True)
+  expect(page.locator('.highlight')).to_have_text(['your', 'pancakes'])
 
-  page.locator('.search-input').fill('love')
-  page.get_by_role('button').click()
-  expect(page.locator('.letter')).to_have_count(2)
 
-  page.locator('.search-input').fill('no such letter')
-  page.get_by_role('button').click()
+def test_search_without_results(page):
+  page.goto('/search')
+  search_for(page, 'narwhal')
+  expect(page.locator('.search-status')).to_have_text(
+      'No letters match “narwhal”')
   expect(page.locator('.letter')).to_have_count(0)
+
+
+def test_search_sort_order(page):
+  page.goto('/search')
+  search_for(page, 'love')
+  info = page.locator('.letter-info')
+  expect(info).to_have_text(['#199B · July 4, 2024', '#1 · March 1, 2020'])
+  page.locator('[name=sort]').select_option('oldest')
+  expect(info).to_have_text(['#1 · March 1, 2020', '#199B · July 4, 2024'])
+
+
+def test_search_loads_more(page):
+  for i in range(45):
+    doc = make_doc(f'<otter{i}>', f'2021-01-01T00:{i:02}:00', f'#{i}',
+                   f'Otter {i}.')
+    letters.DATABASE[doc['id']] = doc
+  page.goto('/search')
+  search_for(page, 'otter')
+  more = page.get_by_role('button', name='Load more')
+  expect(page.locator('.search-status')).to_have_text('45 letters')
+  expect(page.locator('.letter')).to_have_count(20)
+
+  # Typing something new doesn't change which results get loaded
+  page.locator('.search-input').fill('love')
+  more.click()
+  expect(page.locator('.letter')).to_have_count(40)
+  more.click()
+  expect(page.locator('.letter')).to_have_count(45)
+  expect(more).to_have_count(0)
+  shown = page.locator('.letter-info').all_inner_texts()
+  assert [s.split(' ')[0] for s in shown] == [f'#{i}' for i in range(44, -1, -1)]
+
+
+def test_search_shows_errors(page):
+  page.goto('/search')
+  page.route('**/api/search*', lambda route: route.fulfill(status=500))
+  search_for(page, 'love')
+  expect(page.locator('.search-status')).to_have_text(
+      'Something went wrong. Please try again.')
+  page.unroute('**/api/search*')
+  search_for(page, 'love')
+  expect(page.locator('.search-status')).to_have_text('2 letters')

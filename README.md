@@ -66,8 +66,11 @@ first use. `schema.sql` is a copy of the schema for reference.
 
 The complete love letter corpus is stored in `search_documents.jsonl`. This is a
 "JSON lines" formatted data file, with one object containing one love letter on
-each line. It is loaded from `DATA_DIR` into a Python dictionary at start up,
-where it is used for full text search.
+each line, along with its date and number. It is loaded from `DATA_DIR` into a
+Python dictionary at start up, where it is used for full text search.
+
+A search finds letters that contain every word, in any order. Put a phrase in
+double quotes to match it exactly.
 
 Search has no password of its own. In production, the Cloudflare gate (see
 [Origin secret](#origin-secret)) is what keeps the letters private.
@@ -90,8 +93,7 @@ To add the letters in a Takeout export, put `daily_love_letters.mbox` in
 uv run python documents.py
 ```
 
-Only missing letters are added. To rebuild from nothing, move
-`search_documents.jsonl` out of the way first.
+Missing letters are added, and ones already there are updated from the export.
 
 # Development
 

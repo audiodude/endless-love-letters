@@ -46,7 +46,7 @@ def build_prompt(adj=None, extra=None, retro=False):
 
 def generate_vibed(adj=None, extra=None, retro=False):
     sample = random.sample(list(DATABASE.values()), min(SAMPLE_SIZE, len(DATABASE)))
-    examples = "\n---\n".join(sample)
+    examples = "\n---\n".join(doc["letter"] for doc in sample)
 
     client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY, max_retries=3)
     message = client.messages.create(

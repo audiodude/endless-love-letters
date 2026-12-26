@@ -25,6 +25,6 @@ runs daily at about 5am. Google emails you if a run fails.
 ## Syncing again from the start
 
 Delete the `SYNCED_TO` script property, change `FIRST_SYNC_FROM` if needed, and
-run `sync`. Letters the site already has are skipped. Google stops a run after
-6 minutes, which is enough for about 450 emails. If there are more, run `sync`
-again and it continues from there.
+run `sync`. Letters the site already has are updated, not repeated.
+Google stops a run after 6 minutes, which is enough for about 450 emails. If
+there are more, run `sync` again and it continues from there.

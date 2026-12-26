@@ -3,43 +3,101 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="keywords" content="login" />
-    <meta name="description" content="Login page for endless love letters" />
+    <meta name="description" content="Search the love letters" />
     <title>Search</title>
 
-    <link rel="stylesheet" href="/static/css/style.css" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
     <script type="module">
-      import { createApp } from '/static/js/vendor/petite-vue.js';
+      import { createApp } from '{{ url_for('static', filename='js/vendor/petite-vue.js') }}';
 
       createApp({
         $delimiters: ['${', '}'],
-        query: null,
+        query: '',
+        sort: 'newest',
+        searched: '',
         letters: [],
+        total: 0,
+        loading: false,
+        failed: false,
 
-        async search() {
-          const response = await fetch(`/api/search?q=${encodeURIComponent(this.query)}`);
-          const data = await response.json();
-          this.letters = data.map((result) => result.letter);
+        search() {
+          this.searched = this.query.trim();
+          return this.startOver();
         },
 
-        mounted() {},
+        async startOver() {
+          this.letters = [];
+          this.total = 0;
+          return this.loadMore();
+        },
+
+        async loadMore() {
+          if (!this.searched) return;
+          this.loading = true;
+          this.failed = false;
+          try {
+            const params = new URLSearchParams({
+              q: this.searched,
+              sort: this.sort,
+              offset: this.letters.length,
+            });
+            const response = await fetch(`/api/search?${params}`);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const data = await response.json();
+            this.total = data.total;
+            this.letters = this.letters.concat(data.letters);
+          } catch (error) {
+            console.error(error);
+            this.failed = true;
+          }
+          this.loading = false;
+        },
+
+        get status() {
+          if (this.failed) return 'Something went wrong. Please try again.';
+          if (this.total === 1) return '1 letter';
+          if (this.total > 1) return `${this.total.toLocaleString('en-US')} letters`;
+          return this.loading ? 'Searching…' : `No letters match “${this.searched}”`;
+        },
+
+        info(letter) {
+          const date =
+            letter.date &&
+            new Date(letter.date).toLocaleDateString('en-US', { dateStyle: 'long' });
+          return [letter.number, date].filter(Boolean).join(' · ');
+        },
       }).mount();
     </script>
   </head>
   <body>
     <h1 class="site-header sub"><a href="/">Search</a></h1>
-    <div class="container visible index" v-cloak v-scope @vue:mounted="mounted">
+    <div class="container visible index" v-cloak v-scope>
       <div class="inner-container">
         <div class="prompt search-prompt">
-          <form>
-            <input v-model="query" class="search-input" type="term" />
-            <button @click.prevent="search()" class="search-button">
-              Search
-            </button>
+          <form @submit.prevent="search()">
+            <input v-model="query" class="search-input" type="search" aria-label="Search" />
+            <button :disabled="loading" class="search-button">Search</button>
+            <div>
+              <select
+                name="sort"
+                aria-label="Sort"
+                v-model="sort"
+                :disabled="loading"
+                @change="startOver()"
+              >
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+              </select>
+            </div>
           </form>
         </div>
-        <div v-for="letter in letters" class="frame">
-          <div id="letter" class="letter"><pre>${ letter }</pre></div>
+        <div v-if="searched" class="search-status" role="status">${ status }</div>
+        <div v-for="letter in letters" :key="letter.id" class="frame search-result">
+          <div class="letter-info">${ info(letter) }</div>
+          <div class="letter"><pre><span v-for="part in letter.parts" :class="{highlight: part.match}">${ part.text }</span></pre></div>
+        </div>
+        <div v-if="letters.length < total" class="load-more">
+          <button :disabled="loading" @click="loadMore()">Load more</button>
         </div>
       </div>
     </div>

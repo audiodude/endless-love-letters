@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Infinite Love Letters</title>
-    <link rel="stylesheet" href="/static/css/style.css" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
   </head>
   <body>
     <h1 class="subpage link-cont">
@@ -19,6 +19,6 @@
         <div class="favlink"><a href="/favorites">favorites</a></div>
       </div>
     </div>
-    <script src="/static/js/v1_main.js"></script>
+    <script src="{{ url_for('static', filename='js/v1_main.js') }}"></script>
   </body>
 </html>
