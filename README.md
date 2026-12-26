@@ -112,8 +112,8 @@ uv run pytest
 `tests/test_pages.py` clicks through every page in a headless browser with
 Playwright; add `--headed` to watch. `tests/test_api.py` covers access checks and
 the Gmail sync. They use made-up letters and a fake Claude, so they don't touch
-your data or cost anything. They do need internet access, because some pages load
-petite-vue from unpkg.
+your data or cost anything. A page test fails if the page requests anything from
+another site.
 
 The same tests run on GitHub Actions for every push to `main` and every pull
 request. If a page test fails there, the run has a Playwright trace to download.

@@ -70,6 +70,25 @@ def base_url():
   server.shutdown()
 
 
+@pytest.fixture(autouse=True)
+def no_outside_requests(request, base_url):
+  """Pages have to work without loading anything from other sites."""
+  if 'page' not in request.fixturenames:
+    yield
+    return
+
+  outside = []
+
+  def block(route):
+    outside.append(route.request.url)
+    route.abort()
+
+  request.getfixturevalue('context').route(
+      lambda url: not url.startswith(base_url), block)
+  yield
+  assert outside == []
+
+
 class FakeClaude:
   """Stands in for the Anthropic client. Call hold() to keep a letter "being
   written" until release()."""
