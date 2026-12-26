@@ -40,7 +40,10 @@
           const response = await fetch('/api/favorite', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ letter: favorite.content }),
+            body: JSON.stringify({
+              letter: favorite.content,
+              author: favorite.author,
+            }),
           });
           const data = await response.json();
           favorite.id = data.id;
@@ -76,7 +79,12 @@
           :class="{selected: isFavorite(favorite.id)}"
           @click="toggleFavorite(favorite.id)"
         ></span>
-        <div class="letter"><pre>${ favorite.content }</pre></div>
+        <div class="letter">
+          <pre>${ favorite.content }</pre>
+          <p v-if="favorite.author" class="author">
+            Written by <strong>${ favorite.author }</strong>
+          </p>
+        </div>
       </div>
     </div>
   </body>

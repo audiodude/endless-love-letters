@@ -11,14 +11,16 @@ def connect():
     conn.execute('PRAGMA journal_mode=WAL')
     conn.execute('''CREATE TABLE IF NOT EXISTS favorites (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        content TEXT NOT NULL
+        content TEXT NOT NULL,
+        author TEXT
     )''')
     return conn
 
 
-def insert_favorite(conn, contents):
+def insert_favorite(conn, contents, author=None):
     cursor = conn.execute(
-        'INSERT INTO favorites (content) VALUES (?)', (contents,))
+        'INSERT INTO favorites (content, author) VALUES (?, ?)',
+        (contents, author))
     conn.commit()
     return cursor.lastrowid
 
@@ -30,5 +32,6 @@ def delete_favorite(conn, favorite_id):
 
 def get_favorites(conn):
     cursor = conn.execute(
-        'SELECT id, content FROM favorites ORDER BY id DESC')
-    return [{'id': row[0], 'content': row[1]} for row in cursor.fetchall()]
+        'SELECT id, content, author FROM favorites ORDER BY id DESC')
+    return [{'id': row[0], 'content': row[1], 'author': row[2]}
+            for row in cursor.fetchall()]

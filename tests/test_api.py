@@ -3,10 +3,12 @@ import base64
 from email.message import EmailMessage
 import json
 
+import httpx
 import pytest
 
 import app as app_module
 from conftest import CORPUS, INGEST_TOKEN, ORIGIN_SECRET, make_doc
+import generate_v5
 import letters
 from parse_emails import parse_letter
 from search import parse_query, search
@@ -176,6 +178,38 @@ def test_search_sorts_by_date_and_pages():
   assert ids(limit=2, offset=2) == ['3', '2']
   assert ids(offset=6) == []
   assert ids(oldest_first=True)[1:] == ['1', '2', '3', '4', '5']
+
+
+@pytest.mark.parametrize('failure', [
+    httpx.Response(404, json={'error': {'message': 'No endpoints found'}}),
+    httpx.Response(402, json={'error': {'message': 'Too many at once'}},
+                   headers={'Retry-After': '3'}),
+    httpx.Response(200, json={'error': {'message': 'Upstream error'}}),
+    httpx.Response(200, json={'choices': [{'message': {'content': None}}]}),
+    httpx.Response(200, json={'choices': [{'message': {'content': ' \n'}}]}),
+    httpx.ReadTimeout('Too slow'),
+])
+def test_v5_moves_on_to_the_next_model(openrouter, failure):
+  first, second = generate_v5.MODELS[:2]
+  openrouter.responses[first.id] = failure
+  assert generate_v5.generate_v5() == (openrouter.reply, second)
+
+
+def test_v5_stops_when_out_of_money(openrouter):
+  openrouter.respond_to_all(openrouter.failure(402, 'Insufficient credits'))
+  with pytest.raises(generate_v5.OutOfMoneyError):
+    generate_v5.generate_v5()
+  assert len(openrouter.requests) == 1
+
+
+@pytest.mark.parametrize('model', generate_v5.MODELS, ids=lambda m: m.name)
+def test_v5_examples_fit_the_model(model):
+  for i in range(300):
+    letters.DATABASE[str(i)] = make_doc(str(i), None, None, 'x' * 500)
+  examples = generate_v5.pick_examples(model)
+  tokens = sum(len(e) + 5 for e in examples) / generate_v5.CHARS_PER_TOKEN
+  assert 5 < len(examples) <= generate_v5.MAX_EXAMPLES
+  assert tokens + model.max_tokens < model.context
 
 
 @pytest.mark.parametrize('params', ['', 'q=', 'q=%22'])

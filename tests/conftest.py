@@ -41,13 +41,15 @@ DATA_DIR = tempfile.mkdtemp(prefix='love-letters-test-')
 os.environ.update(DATA_DIR=DATA_DIR,
                   ORIGIN_SECRET=ORIGIN_SECRET,
                   INGEST_TOKEN=INGEST_TOKEN,
-                  ANTHROPIC_API_KEY='unused')
+                  ANTHROPIC_API_KEY='unused',
+                  OPENROUTER_API_KEY='unused')
 os.environ.pop('FLASK_DEBUG', None)
 with open(os.path.join(DATA_DIR, 'v1_letters.json'), 'w') as f:
   json.dump([V1_LETTER], f)
 
 import app as app_module  # noqa: E402
 import db  # noqa: E402
+import generate_v5  # noqa: E402
 import letters  # noqa: E402
 
 
@@ -149,6 +151,43 @@ class FakeClaude:
         SimpleNamespace(type='thinking', thinking='Hmm.'),
         SimpleNamespace(type='text', text=self.reply),
     ])
+
+
+class FakeOpenRouter:
+  """Answers every model with `reply`, except those given a response in
+  `responses`, by model id."""
+
+  def __init__(self):
+    self.reply = 'Dear Abby,\n\nOOH YEAH.\n\nLove Forever,\n-Travis'
+    self.responses = {}
+    self.requests = []
+
+  @staticmethod
+  def letter(text):
+    return httpx.Response(200, json={'choices': [{'message': {'content': text}}]})
+
+  @staticmethod
+  def failure(status, message='Nope'):
+    return httpx.Response(status, json={'error': {'message': message}})
+
+  def respond_to_all(self, response):
+    self.responses = {model.id: response for model in generate_v5.MODELS}
+
+  def post(self, url, *, json, **kwargs):
+    self.requests.append(json)
+    response = self.responses.get(json['model'], self.letter(self.reply))
+    if isinstance(response, Exception):
+      raise response
+    return response
+
+
+@pytest.fixture
+def openrouter(monkeypatch):
+  fake = FakeOpenRouter()
+  monkeypatch.setattr(generate_v5.httpx, 'post', fake.post)
+  # Try the lineup in order, so tests know who gets asked first
+  monkeypatch.setattr(generate_v5.random, 'sample', lambda items, n: items[:n])
+  return fake
 
 
 @pytest.fixture

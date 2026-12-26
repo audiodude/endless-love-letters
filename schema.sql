@@ -1,4 +1,5 @@
 CREATE TABLE IF NOT EXISTS favorites (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  content TEXT NOT NULL
+  content TEXT NOT NULL,
+  author TEXT
 );

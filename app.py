@@ -11,6 +11,8 @@ import anthropic
 import flask
 
 import db
+from generate_v5 import (ADJECTIVES, EXTRAS, NoLetterError, OutOfMoneyError,
+                         generate_v5)
 from generate_vibed import MODIFIERS, UnfinishedLetterError, generate_vibed
 from get_secrets import secret
 from letters import DATABASE, V1_LETTERS, add_letters
@@ -61,12 +63,16 @@ def index():
 
 @app.route('/<version>')
 def view(version):
-  if version not in ('v1', 'v2', 'vibed'):
+  if version not in ('v1', 'v2', 'vibed', 'v5'):
     flask.abort(404)
   if version == 'vibed':
     return flask.render_template('vibed/view.html',
                                  adjectives=list(MODIFIERS['adjectives'].keys()),
                                  extras=list(MODIFIERS['extras'].keys()))
+  if version == 'v5':
+    return flask.render_template('v5/view.html',
+                                 adjectives=ADJECTIVES,
+                                 extras=EXTRAS)
 
   return flask.render_template(f'{version}/view.html')
 
@@ -98,13 +104,37 @@ def vibed_letter():
   return flask.jsonify({'letter': letter})
 
 
+@app.route('/api/v5-letter')
+def v5_letter():
+  try:
+    letter, model = generate_v5(adj=flask.request.args.get('adj'),
+                                extra=flask.request.args.get('extra'))
+  except OutOfMoneyError:
+    app.logger.exception('OpenRouter spending limit reached')
+    return flask.jsonify({
+        'error': "The ghostwriters have spent this month's allowance. "
+                 "They'll be back next month."
+    }), 503
+  except NoLetterError:
+    app.logger.exception('Could not generate a v5 letter')
+    return flask.jsonify({
+        'error': 'None of the ghostwriters are answering. '
+                 'Please try again in a moment.'
+    }), 503
+  return flask.jsonify({
+      'letter': letter,
+      'author': {'name': model.name, 'bio': model.bio},
+  })
+
+
 @app.route('/api/favorite', methods=['POST'])
 def favorite():
   data = flask.request.get_json()
   if 'letter' not in data:
     flask.abort(400)
 
-  favorite_id = db.insert_favorite(db.connect(), data['letter'])
+  favorite_id = db.insert_favorite(db.connect(), data['letter'],
+                                   data.get('author'))
   return flask.jsonify({'id': favorite_id})
 
 

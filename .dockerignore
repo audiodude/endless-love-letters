@@ -7,6 +7,7 @@
 # Secrets
 **/.env
 **/.env.*
+**/*~
 
 # Private data; in production these live in DATA_DIR
 **/*.mbox

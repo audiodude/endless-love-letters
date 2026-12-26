@@ -14,18 +14,18 @@ def heart(page):
   return page.locator('.heart')
 
 
-def test_homepage_links_work(page, claude):
+def test_homepage_links_work(page, claude, openrouter):
   page.goto('/')
   links = page.locator('.link-cont a')
   hrefs = [link.get_attribute('href') for link in links.all()]
-  assert len(hrefs) == 5
+  assert len(hrefs) == 6
   for href in hrefs:
     assert page.goto('/' + href.lstrip('/')).ok, href
 
 
-@pytest.mark.parametrize('path', ['/', '/v1', '/v2', '/vibed', '/favorites',
-                                  '/search'])
-def test_static_files_are_versioned(page, claude, path):
+@pytest.mark.parametrize('path', ['/', '/v1', '/v2', '/vibed', '/v5',
+                                  '/favorites', '/search'])
+def test_static_files_are_versioned(page, claude, openrouter, path):
   requested = []
   page.on('response', lambda r: requested.append(r) if '/static/' in r.url
           else None)
@@ -133,6 +133,69 @@ def test_vibed_recovers_from_errors(page, claude, failure):
   page.get_by_role('button').click()
   expect(page.locator('.letter')).to_have_text(claude.reply,
                                                use_inner_text=True)
+
+
+def test_v5_shows_letter_and_author(page, openrouter):
+  page.goto('/v5?adj=goofy&extra=as+an+apology')
+  expect(page.locator('.letter pre')).to_have_text(openrouter.reply,
+                                                   use_inner_text=True)
+  expect(page.locator('.author')).to_have_text(
+      'Written by Cydonia 24B. '
+      'A hobbyist storytelling model. Shouts when excited.')
+  expect(page.locator('[name=adj]')).to_have_value('goofy')
+  expect(page.locator('[name=extra]')).to_have_value('as an apology')
+  prompt = openrouter.requests[0]['messages'][1]['content']
+  assert 'a goofy love letter from Travis, as an apology, that' in prompt
+
+
+def test_v5_writes_another_without_reloading(page, openrouter):
+  page.goto('/v5')
+  expect(page.locator('.letter pre')).to_be_visible()
+  page.evaluate('window.notReloaded = true')
+  openrouter.reply = 'I <b>can\'t</b> fulfill {{ your }} request.'
+  page.locator('[name=adj]').select_option('trippy')
+  page.get_by_role('button').click()
+  expect(page.locator('.letter pre')).to_have_text(openrouter.reply)
+  expect(page).to_have_url(
+      re.compile(r'\?adj=trippy&extra=with\+all\+the\+trimmings$'))
+  assert page.evaluate('window.notReloaded')
+
+
+def test_v5_favorite_remembers_author(page, openrouter):
+  page.goto('/v5')
+  with page.expect_response('**/api/favorite'):
+    heart(page).click()
+  expect(heart(page)).to_have_class(SELECTED)
+
+  page.goto('/favorites')
+  author = page.locator('.author')
+  expect(author).to_have_text('Written by Cydonia 24B')
+  # Still there after changing your mind twice
+  with page.expect_response('**/api/unfavorite'):
+    heart(page).click()
+  with page.expect_response('**/api/favorite'):
+    heart(page).click()
+  page.reload()
+  expect(author).to_have_text('Written by Cydonia 24B')
+
+
+def test_v5_explains_failures_and_recovers(page, openrouter):
+  openrouter.respond_to_all(openrouter.failure(429))
+  page.goto('/v5')
+  expect(page.locator('.letter')).to_contain_text(
+      'None of the ghostwriters are answering')
+  expect(page.locator('.author')).to_have_count(0)
+  expect(heart(page)).to_be_hidden()
+
+  openrouter.respond_to_all(
+      openrouter.failure(403, 'Key limit exceeded (monthly limit)'))
+  page.get_by_role('button').click()
+  expect(page.locator('.letter')).to_contain_text("spent this month's allowance")
+
+  openrouter.responses = {}
+  page.get_by_role('button').click()
+  expect(page.locator('.letter pre')).to_have_text(openrouter.reply,
+                                                   use_inner_text=True)
 
 
 def test_favorites_are_shared_between_browsers(page, browser, base_url, claude):

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="description"
+      content="Generate love letters from Travis to Abby"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Infinite Love Letters</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+    <script type="module">
+      import { createApp } from '{{ url_for('static', filename='js/vendor/petite-vue.js') }}';
+
+      createApp({
+        $delimiters: ['${', '}'],
+        letter: null,
+        author: null,
+        error: null,
+        loading: true,
+        favoriteId: null,
+        adj: null,
+        extra: null,
+        adjectives: {{ adjectives | tojson }},
+        extras: {{ extras | tojson }},
+
+        async loadLetter(params) {
+          this.loading = true;
+          this.letter = null;
+          this.author = null;
+          this.error = null;
+          this.favoriteId = null;
+          try {
+            const response = await fetch(`/api/v5-letter?${params}`);
+            const data = await response.json();
+            this.letter = data.letter;
+            this.author = data.author;
+            this.error = data.error;
+          } catch (error) {
+            console.error(error);
+            this.error = 'Something went wrong. Please try again.';
+          }
+          this.loading = false;
+        },
+
+        async writeLetter(event) {
+          const params = new URLSearchParams(new FormData(event.target));
+          history.replaceState(null, '', `?${params}`);
+          return this.loadLetter(params);
+        },
+
+        async toggleFavorite() {
+          if (this.favoriteId) {
+            await this.post('/api/unfavorite', { id: this.favoriteId });
+            this.favoriteId = null;
+          } else {
+            const response = await this.post('/api/favorite', {
+              letter: this.letter,
+              author: this.author.name,
+            });
+            this.favoriteId = (await response.json()).id;
+          }
+        },
+
+        post(url, body) {
+          return fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+        },
+
+        mounted() {
+          const urlParams = new URLSearchParams(window.location.search);
+          this.adj = urlParams.get('adj');
+          this.extra = urlParams.get('extra');
+          this.loadLetter(urlParams);
+        },
+      }).mount();
+    </script>
+  </head>
+  <body>
+    <h1 class="subpage link-cont">
+      <a href="/">&lt;---</a> Love Letters v5 (OpenRouter)
+    </h1>
+    <div class="container visible index" v-cloak v-scope @vue:mounted="mounted">
+      <div class="inner-container">
+        <div class="prompt">
+          <form @submit.prevent="writeLetter($event)">
+            Write me a
+            <select name="adj" aria-label="Kind of letter">
+              <option v-for="option in adjectives" :selected="option == adj">
+                ${ option }
+              </option>
+            </select>
+            love letter from Travis,
+            <select name="extra" aria-label="Style">
+              <option v-for="option in extras" :selected="option == extra">
+                ${ option }
+              </option></select
+            >, that he can send to his wife Abby.
+            <button :disabled="loading">Write it!</button>
+          </form>
+        </div>
+        <div class="frame">
+          <span
+            class="heart"
+            :class="{selected: !!favoriteId, hidden: !letter}"
+            @click="toggleFavorite()"
+          ></span>
+          <div v-if="loading" class="spinner-cont">
+            <img
+              alt="Writing your letter"
+              height="200"
+              width="200"
+              src="{{ url_for('static', filename='img/spinner.svg') }}"
+            />
+          </div>
+          <div v-else class="letter">
+            <pre>${ letter || error }</pre>
+            <p v-if="author" class="author">
+              Written by <strong>${ author.name }</strong>. ${ author.bio }
+            </p>
+          </div>
+          <div class="favlink"><a href="/favorites">favorites</a></div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

@@ -8,6 +8,7 @@ v1_letters.json
 SECRETS.dev
 SECRETS
 .env
+*~
 modifiers.json
 *.db
 *.db-*
