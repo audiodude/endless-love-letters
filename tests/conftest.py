@@ -111,6 +111,7 @@ class FakeClaude:
   def __init__(self):
     self.reply = 'Dear Abby,\n\nA vibed letter.\n\nLove Forever,\n-Travis'
     self.error = None
+    self.stop_reason = 'end_turn'
     self.prompts = []
     self._ready = threading.Event()
     self._ready.set()
@@ -132,12 +133,22 @@ class FakeClaude:
     request = httpx.Request('POST', 'http://test')
     self.error = anthropic.APIConnectionError(request=request)
 
+  def fail_refusal(self):
+    self.stop_reason = 'refusal'
+
+  def recover(self):
+    self.error = None
+    self.stop_reason = 'end_turn'
+
   def _create(self, **kwargs):
     self.prompts.append(kwargs['messages'][0]['content'])
     self._ready.wait(timeout=20)
     if self.error:
       raise self.error
-    return SimpleNamespace(content=[SimpleNamespace(text=self.reply)])
+    return SimpleNamespace(stop_reason=self.stop_reason, content=[
+        SimpleNamespace(type='thinking', thinking='Hmm.'),
+        SimpleNamespace(type='text', text=self.reply),
+    ])
 
 
 @pytest.fixture

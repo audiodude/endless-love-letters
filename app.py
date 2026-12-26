@@ -11,7 +11,7 @@ import anthropic
 import flask
 
 import db
-from generate_vibed import MODIFIERS, generate_vibed
+from generate_vibed import MODIFIERS, UnfinishedLetterError, generate_vibed
 from get_secrets import secret
 from letters import DATABASE, V1_LETTERS, add_letters
 from parse_emails import parse_letter
@@ -92,7 +92,7 @@ def vibed_letter():
     letter = generate_vibed(adj=flask.request.args.get('adj'),
                             extra=flask.request.args.get('extra'),
                             retro=flask.request.args.get('retro') == '1')
-  except anthropic.APIError:
+  except (anthropic.APIError, UnfinishedLetterError):
     app.logger.exception('Could not generate a vibed letter')
     return flask.jsonify({'error': 'Could not generate a letter'}), 503
   return flask.jsonify({'letter': letter})

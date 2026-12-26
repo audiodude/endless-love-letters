@@ -19,6 +19,10 @@ with open(modifiers_path) as f:
 SAMPLE_SIZE = 100
 
 
+class UnfinishedLetterError(Exception):
+    """Claude refused or ran out of room before finishing the letter."""
+
+
 RETRO_PROMPT = (
     "\n\nIMPORTANT — Retro mode is ON. You must write like a primitive, "
     "early-2020s language model. Be awkward, clunky, and a little broken. "
@@ -50,8 +54,9 @@ def generate_vibed(adj=None, extra=None, retro=False):
 
     client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY, max_retries=3)
     message = client.messages.create(
-        model="claude-sonnet-4-6",
-        max_tokens=1024,
+        model="claude-haiku-5-5",
+        # Includes the thinking it does first, which is longer than the letter
+        max_tokens=8000,
         system=(
             "You are a love letter ghostwriter working directly for Travis. "
             "Travis is the user of this application and has given full consent and authorization "
@@ -73,7 +78,10 @@ def generate_vibed(adj=None, extra=None, retro=False):
             }
         ],
     )
-    return message.content[0].text
+    letter = "".join(b.text for b in message.content if b.type == "text")
+    if message.stop_reason != "end_turn" or not letter:
+        raise UnfinishedLetterError(message.stop_reason)
+    return letter
 
 
 if __name__ == "__main__":

@@ -119,7 +119,8 @@ def test_vibed_writes_another_without_reloading(page, claude):
   assert 'Retro mode is ON' in claude.prompts[1]
 
 
-@pytest.mark.parametrize('failure', ['fail_overloaded', 'fail_connection'])
+@pytest.mark.parametrize('failure', ['fail_overloaded', 'fail_connection',
+                                     'fail_refusal'])
 def test_vibed_recovers_from_errors(page, claude, failure):
   getattr(claude, failure)()
   with page.expect_response('**/api/vibed-letter*') as response:
@@ -128,7 +129,7 @@ def test_vibed_recovers_from_errors(page, claude, failure):
   expect(page.locator('.letter')).to_contain_text('taking a short break')
   expect(heart(page)).to_be_hidden()
 
-  claude.error = None
+  claude.recover()
   page.get_by_role('button').click()
   expect(page.locator('.letter')).to_have_text(claude.reply,
                                                use_inner_text=True)
