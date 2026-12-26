@@ -15,12 +15,35 @@
 
       createApp({
         $delimiters: ['${', '}'],
+        letter: null,
+        loading: true,
         favoriteId: null,
         adj: null,
         extra: null,
         retro: false,
         adjectives: {{ adjectives | tojson }},
         extras: {{ extras | tojson }},
+
+        async loadLetter(params) {
+          this.loading = true;
+          this.letter = null;
+          this.favoriteId = null;
+          try {
+            const response = await fetch(`/api/vibed-letter?${params}`);
+            if (response.ok) {
+              this.letter = (await response.json()).letter;
+            }
+          } catch (error) {
+            console.error(error);
+          }
+          this.loading = false;
+        },
+
+        async writeLetter(event) {
+          const params = new URLSearchParams(new FormData(event.target));
+          history.replaceState(null, '', `?${params}`);
+          return this.loadLetter(params);
+        },
 
         async toggleFavorite() {
           if (!!this.favoriteId) {
@@ -31,11 +54,10 @@
         },
 
         async addFavorite() {
-          const content = document.getElementById('letter').innerText;
           const response = await fetch('/api/favorite', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ letter: content }),
+            body: JSON.stringify({ letter: this.letter }),
           });
           const data = await response.json();
           this.favoriteId = data.id;
@@ -55,6 +77,7 @@
           this.adj = urlParams.get('adj');
           this.extra = urlParams.get('extra');
           this.retro = urlParams.get('retro') === '1';
+          this.loadLetter(urlParams);
         },
       }).mount();
     </script>
@@ -68,7 +91,7 @@
     <div class="container visible index" v-cloak v-scope @vue:mounted="mounted">
       <div class="inner-container">
         <div class="prompt">
-          <form>
+          <form @submit.prevent="writeLetter($event)">
             <div>
               Write me a
               <select name="adj">
@@ -98,17 +121,28 @@
               </label>
             </div>
             <div>
-              <button>Write it!</button>
+              <button :disabled="loading">Write it!</button>
             </div>
           </form>
         </div>
         <div class="frame">
           <span
             class="heart"
-            :class="{selected: !!favoriteId}"
+            :class="{selected: !!favoriteId, hidden: !letter}"
             @click="toggleFavorite()"
           ></span>
-          <div id="letter" class="letter"><pre>{{ letter }}</pre></div>
+          <div v-if="loading" class="spinner-cont">
+            <img
+              alt="Writing your letter"
+              height="200"
+              width="200"
+              src="/static/img/spinner.svg"
+            />
+          </div>
+          <div v-else class="letter">
+            <pre v-if="letter">${ letter }</pre>
+            <pre v-else>The love letter writer is taking a short break — too many letters at once! Please try again in a moment.</pre>
+          </div>
           <div class="favlink"><a href="/favorites">favorites</a></div>
         </div>
       </div>

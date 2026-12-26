@@ -9,7 +9,7 @@ import anthropic
 import flask
 
 import db
-from generate_vibed import generate_vibed
+from generate_vibed import MODIFIERS, generate_vibed
 from get_secrets import secret
 from letters import DATABASE, V1_LETTERS, add_letters
 from parse_emails import parse_letter
@@ -45,17 +45,7 @@ def view(version):
   if version not in ('v1', 'v2', 'vibed'):
     flask.abort(404)
   if version == 'vibed':
-    from generate_vibed import MODIFIERS
-    adj = flask.request.args.get('adj')
-    extra = flask.request.args.get('extra')
-    retro = flask.request.args.get('retro') == '1'
-    try:
-      letter = generate_vibed(adj=adj, extra=extra, retro=retro)
-    except anthropic.APIStatusError:
-      return flask.render_template('vibed/error.html',
-                                   adjectives=list(MODIFIERS['adjectives'].keys()),
-                                   extras=list(MODIFIERS['extras'].keys())), 503
-    return flask.render_template('vibed/view.html', letter=letter,
+    return flask.render_template('vibed/view.html',
                                  adjectives=list(MODIFIERS['adjectives'].keys()),
                                  extras=list(MODIFIERS['extras'].keys()))
 
@@ -75,6 +65,18 @@ def favorites_legacy(version):
 @app.route('/api/v1-letter')
 def v1_letter():
   return flask.jsonify({'letter': random.choice(V1_LETTERS)})
+
+
+@app.route('/api/vibed-letter')
+def vibed_letter():
+  try:
+    letter = generate_vibed(adj=flask.request.args.get('adj'),
+                            extra=flask.request.args.get('extra'),
+                            retro=flask.request.args.get('retro') == '1')
+  except anthropic.APIError:
+    app.logger.exception('Could not generate a vibed letter')
+    return flask.jsonify({'error': 'Could not generate a letter'}), 503
+  return flask.jsonify({'letter': letter})
 
 
 @app.route('/api/favorite', methods=['POST'])
@@ -113,7 +115,7 @@ def api_search():
   if not q:
     return flask.jsonify([])
   results = [{'ref': doc_id, 'letter': letter}
-             for doc_id, letter in DATABASE.items()
+             for doc_id, letter in list(DATABASE.items())
              if q in letter.lower()]
   return flask.jsonify(results)
 
