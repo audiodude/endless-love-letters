@@ -5,6 +5,8 @@ const QUERY = 'from:me subject:"daily love letter"';
 const FIRST_SYNC_FROM = '2026-03-25'; // Just before the last Takeout export
 const OVERLAP_SECONDS = 2 * 24 * 60 * 60;
 const BATCH_SIZE = 20;
+// Gmail allows about 100 full emails a minute; this keeps it under 80.
+const BATCH_PAUSE_MS = 15 * 1000;
 
 // Run this once by hand. It schedules the daily sync and does the first one.
 function install() {
@@ -29,6 +31,7 @@ function sync() {
   const ids = listMessageIds(`${QUERY} after:${since}`);
   let added = 0;
   for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+    if (i > 0) Utilities.sleep(BATCH_PAUSE_MS);
     const messages = ids
       .slice(i, i + BATCH_SIZE)
       .map((id) => Gmail.Users.Messages.get('me', id, { format: 'raw' }));
